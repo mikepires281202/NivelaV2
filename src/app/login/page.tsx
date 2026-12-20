@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Input, useToast } from "@/components/ui";
+import { formatSupabaseAuthError } from "@/lib/supabase/auth-errors";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 type AuthMode = "login" | "signup" | "forgot";
+type FeedbackState = { type: "error" | "success"; message: string } | null;
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackError = searchParams.get("error");
   const { showToast } = useToast();
 
   const [mode, setMode] = useState<AuthMode>("login");
@@ -17,6 +21,15 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [formFeedback, setFormFeedback] = useState<FeedbackState>(
+    callbackError === "auth_callback_failed"
+      ? {
+          type: "error",
+          message:
+            "O link de confirmação expirou ou é inválido. Tente entrar ou solicitar um novo link.",
+        }
+      : null
+  );
   const [errors, setErrors] = useState<{
     name?: string;
     email?: string;
@@ -44,49 +57,67 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormFeedback(null);
     if (!validate()) return;
 
     if (!isSupabaseConfigured()) {
-      showToast(
-        "Configure NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY em .env.local.",
-        "error"
-      );
+      const msg =
+        "Configure NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY nas variáveis de ambiente.";
+      setFormFeedback({ type: "error", message: msg });
+      showToast(msg, "error");
       return;
     }
 
     setLoading(true);
     try {
       const supabase = createClient();
+      const trimmedEmail = email.trim();
 
       if (mode === "forgot") {
         const { error } = await supabase.auth.resetPasswordForEmail(
-          email.trim(),
+          trimmedEmail,
           {
-            redirectTo: `${window.location.origin}/login`,
+            redirectTo: `${window.location.origin}/auth/callback?next=/login`,
           }
         );
         if (error) {
-          showToast(error.message, "error");
+          const msg = formatSupabaseAuthError(error);
+          setFormFeedback({ type: "error", message: msg });
+          showToast(msg, "error");
           return;
         }
-        showToast(
-          "Instruções de redefinição enviadas se o e-mail estiver cadastrado.",
-          "warning"
-        );
+        const msg =
+          "Instruções de redefinição enviadas se o e-mail estiver cadastrado.";
+        setFormFeedback({ type: "success", message: msg });
+        showToast(msg, "warning");
         setMode("login");
         return;
       }
 
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: trimmedEmail,
           password,
           options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
             data: { full_name: name.trim() },
           },
         });
         if (error) {
-          showToast(error.message, "error");
+          const msg = formatSupabaseAuthError(error);
+          setFormFeedback({ type: "error", message: msg });
+          showToast(msg, "error");
+          return;
+        }
+        if (
+          !data.session &&
+          data.user?.identities &&
+          data.user.identities.length === 0
+        ) {
+          const msg =
+            "Este e-mail já está cadastrado. Tente entrar na sua conta.";
+          setFormFeedback({ type: "error", message: msg });
+          showToast(msg, "error");
           return;
         }
         if (data.session) {
@@ -94,21 +125,21 @@ export default function LoginPage() {
           router.push("/dashboard");
           router.refresh();
         } else {
-          showToast(
-            "Conta criada! Verifique seu e-mail para confirmar o cadastro.",
-            "success"
-          );
-          setMode("login");
+          const msg = `Conta criada! Enviamos um link de confirmação para ${trimmedEmail}. Verifique sua caixa de entrada e spam para ativar o acesso.`;
+          setFormFeedback({ type: "success", message: msg });
+          showToast(msg, "success");
         }
         return;
       }
 
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: trimmedEmail,
         password,
       });
       if (error) {
-        showToast("E-mail ou senha inválidos.", "error");
+        const msg = formatSupabaseAuthError(error);
+        setFormFeedback({ type: "error", message: msg });
+        showToast(msg, "error");
         return;
       }
 
@@ -118,6 +149,10 @@ export default function LoginPage() {
       );
       router.push("/dashboard");
       router.refresh();
+    } catch (err) {
+      const msg = formatSupabaseAuthError(err);
+      setFormFeedback({ type: "error", message: msg });
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -154,6 +189,19 @@ export default function LoginPage() {
               </p>
             )}
           </header>
+
+          {formFeedback && (
+            <div
+              role="alert"
+              className={`rounded-md border px-sm py-xs font-body text-body-sm ${
+                formFeedback.type === "error"
+                  ? "border-error/40 bg-error/15 text-error"
+                  : "border-success/40 bg-success/15 text-success"
+              }`}
+            >
+              {formFeedback.message}
+            </div>
+          )}
 
           <form
             onSubmit={handleSubmit}
@@ -198,6 +246,7 @@ export default function LoginPage() {
                       type="button"
                       onClick={() => {
                         setErrors({});
+                        setFormFeedback(null);
                         setMode("forgot");
                       }}
                       className="font-label text-label-sm text-primary hover:underline cursor-pointer"
@@ -261,6 +310,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => {
                     setErrors({});
+                    setFormFeedback(null);
                     setMode("signup");
                   }}
                   className="font-label text-label-sm text-primary hover:underline cursor-pointer"
@@ -275,6 +325,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => {
                     setErrors({});
+                    setFormFeedback(null);
                     setMode("login");
                   }}
                   className="font-label text-label-sm text-primary hover:underline cursor-pointer"
@@ -287,5 +338,13 @@ export default function LoginPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginContent />
+    </Suspense>
   );
 }

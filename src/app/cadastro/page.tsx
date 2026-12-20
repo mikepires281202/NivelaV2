@@ -4,7 +4,10 @@ import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Input, useToast } from "@/components/ui";
+import { formatSupabaseAuthError } from "@/lib/supabase/auth-errors";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+
+type FeedbackState = { type: "error" | "success"; message: string } | null;
 
 function CadastroContent() {
   const router = useRouter();
@@ -17,6 +20,7 @@ function CadastroContent() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [formFeedback, setFormFeedback] = useState<FeedbackState>(null);
   const [errors, setErrors] = useState<{
     name?: string;
     email?: string;
@@ -47,23 +51,26 @@ function CadastroContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormFeedback(null);
     if (!validate()) return;
 
     if (!isSupabaseConfigured()) {
-      showToast(
-        "Configure NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY em .env.local.",
-        "error"
-      );
+      const msg =
+        "Configure NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY nas variáveis de ambiente.";
+      setFormFeedback({ type: "error", message: msg });
+      showToast(msg, "error");
       return;
     }
 
     setLoading(true);
     try {
       const supabase = createClient();
+      const trimmedEmail = email.trim();
       const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
+        email: trimmedEmail,
         password,
         options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
             full_name: name.trim(),
             selected_plan: plano === "anual" ? "anual" : "mensal",
@@ -72,7 +79,21 @@ function CadastroContent() {
       });
 
       if (error) {
-        showToast(error.message, "error");
+        const msg = formatSupabaseAuthError(error);
+        setFormFeedback({ type: "error", message: msg });
+        showToast(msg, "error");
+        return;
+      }
+
+      if (
+        !data.session &&
+        data.user?.identities &&
+        data.user.identities.length === 0
+      ) {
+        const msg =
+          "Este e-mail já está cadastrado. Acesse 'Já tenho conta' para entrar.";
+        setFormFeedback({ type: "error", message: msg });
+        showToast(msg, "error");
         return;
       }
 
@@ -81,12 +102,14 @@ function CadastroContent() {
         router.push("/dashboard");
         router.refresh();
       } else {
-        showToast(
-          "Conta criada! Verifique seu e-mail para confirmar o cadastro.",
-          "success"
-        );
-        router.push("/login");
+        const msg = `Conta criada! Enviamos um link de confirmação para ${trimmedEmail}. Verifique sua caixa de entrada e spam para ativar o acesso.`;
+        setFormFeedback({ type: "success", message: msg });
+        showToast(msg, "success");
       }
+    } catch (err) {
+      const msg = formatSupabaseAuthError(err);
+      setFormFeedback({ type: "error", message: msg });
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -118,6 +141,19 @@ function CadastroContent() {
               </span>
             )}
           </header>
+
+          {formFeedback && (
+            <div
+              role="alert"
+              className={`rounded-md border px-sm py-xs font-body text-body-sm ${
+                formFeedback.type === "error"
+                  ? "border-error/40 bg-error/15 text-error"
+                  : "border-success/40 bg-success/15 text-success"
+              }`}
+            >
+              {formFeedback.message}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-sm" noValidate>
             <Input
