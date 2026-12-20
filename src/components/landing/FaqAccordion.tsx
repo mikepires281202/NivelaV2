@@ -9,24 +9,24 @@ interface FaqItem {
 
 const FAQ_ITEMS: FaqItem[] = [
   {
-    question: "Só sei usar o básico de Excel. Vou conseguir usar a Nivela?",
+    question: "Só sei usar o básico de Excel ou informática. Consigo usar a Nivela?",
     answer:
-      "Sim. A Nivela foi feita justamente para substituir planilhas complicadas. As telas têm poucos campos, linguagem direta do dia a dia da loja e você não precisa configurar fórmulas nem tabelas complexas para começar.",
+      "Sim. A Nivela foi desenhada para substituir planilhas complicadas. As telas têm poucos campos, linguagem direta do dia a dia da loja e você não precisa configurar fórmulas nem fazer treinamento longo.",
   },
   {
-    question: "Minha equipe da loja também consegue acessar?",
+    question: "Minha equipe de até 5 funcionários consegue usar junto?",
     answer:
-      "Sim. Todos os planos permitem o uso por até 5 pessoas da mesma loja (dono e funcionários do caixa ou estoque). Cada entrada ou saída registrada fica salva com data, hora e quem fez a movimentação.",
+      "Sim. Os planos cobrem 1 loja física com até 5 usuários. Quando alguém registra uma entrada ou saída no balcão, o saldo atualiza na hora para todos.",
   },
   {
-    question: "Se eu trocar de computador ou celular, perco os dados do estoque?",
+    question: "Se eu trocar ou quebrar o computador da loja, perco os dados?",
     answer:
-      "Não. Seus dados ficam salvos na nuvem em um ambiente isolado exclusivo da sua loja. Basta entrar com seu e-mail e senha em qualquer computador ou celular para ver o estoque atualizado na hora.",
+      "Não. Tudo fica salvo em nuvem em um ambiente isolado exclusivo da sua loja. Basta entrar com seu e-mail e senha em outro computador ou celular para ver o estoque completo.",
   },
   {
     question: "Posso cancelar quando quiser se não me adaptar?",
     answer:
-      "Sim. No plano mensal não há fidelidade nem multa: você pode cancelar a qualquer momento. No plano anual, você garante 37% de desconto no valor mensal e também tem total transparência sobre o período contratado.",
+      "Sim. No plano mensal não existe fidelidade nem multa: você pode cancelar quando quiser. No plano anual, você garante 37% de desconto no valor mensal com total transparência sobre o período contratado.",
   },
 ];
 
@@ -34,7 +34,7 @@ export function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <div className="divide-y divide-[#1E212B]/15 rounded-xl border border-[#1E212B]/15 bg-white">
+    <div className="divide-y divide-white/10 border-y border-white/10">
       {FAQ_ITEMS.map((item, index) => {
         const isOpen = openIndex === index;
         const panelId = `faq-panel-${index}`;
@@ -49,13 +49,15 @@ export function FaqAccordion() {
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => setOpenIndex(isOpen ? null : index)}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-base font-semibold text-[#1E212B] transition-colors duration-150 hover:bg-[#F8F9FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C5A059] sm:px-6 sm:py-5 cursor-pointer"
+                className="flex w-full items-center justify-between gap-4 py-5 text-left text-base font-semibold text-[#F8F9FA] transition-colors duration-150 hover:text-[#C5A059] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C5A059] sm:py-6 sm:text-lg cursor-pointer"
               >
                 <span>{item.question}</span>
                 <span
                   aria-hidden="true"
-                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#1E212B]/20 text-sm font-bold text-[#1E212B] transition-transform duration-200 ${
-                    isOpen ? "rotate-45 bg-[#C5A059]/20" : ""
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-lg font-normal leading-none transition-all duration-200 ${
+                    isOpen
+                      ? "rotate-45 border-[#C5A059] bg-[#C5A059] text-[#1E212B]"
+                      : "border-white/20 text-[#C5A059]"
                   }`}
                 >
                   +
@@ -73,7 +75,7 @@ export function FaqAccordion() {
               }`}
             >
               <div className="overflow-hidden">
-                <p className="px-5 pb-5 text-sm leading-relaxed text-[#474C59] sm:px-6 sm:text-base">
+                <p className="pb-6 pr-8 text-sm leading-relaxed text-[#C4C8D4] sm:text-base">
                   {item.answer}
                 </p>
               </div>
